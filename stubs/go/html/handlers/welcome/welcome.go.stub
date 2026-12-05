@@ -1,0 +1,19 @@
+package welcome
+
+import (
+	"runtime"
+
+	laravel "go.laravel.com"
+	"go.laravel.com/urls"
+	"go.laravel.com/web"
+)
+
+// Show displays the welcome page.
+func Show(r *web.Request) *web.Response {
+	return web.View("welcome", map[string]any{
+		"CanLogin":       urls.Has(r, "login"),
+		"CanRegister":    urls.Has(r, "register"),
+		"LaravelVersion": laravel.Version,
+		"GoVersion":      runtime.Version(),
+	})
+}

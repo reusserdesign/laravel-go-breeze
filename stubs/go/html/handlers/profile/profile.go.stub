@@ -1,0 +1,90 @@
+// Package profile lets users update and delete their account.
+package profile
+
+import (
+	"go.laravel.com/auth"
+	"go.laravel.com/db"
+	"go.laravel.com/model"
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
+	"go.laravel.com/web"
+
+	"app/models"
+)
+
+// UpdateProfile is the profile information form.
+type UpdateProfile struct {
+	Name  string `json:"name"`
+	Email string `json:"email" transform:"lowercase"`
+}
+
+// Rules validates the profile information form.
+func (f *UpdateProfile) Rules(r *web.Request) (validation.Rules, error) {
+	return validation.For(f,
+		rule.Field(&f.Name, rule.Required, rule.Max(255)),
+		rule.Field(&f.Email,
+			rule.Required,
+			rule.Email,
+			rule.Max(255),
+			model.Unique[models.User]().Ignore(r.User[models.User]()),
+		),
+	), nil
+}
+
+// DeleteUser is the form that deletes the user's account.
+type DeleteUser struct {
+	Password string `json:"password"`
+}
+
+// Rules validates the delete account form.
+func (f *DeleteUser) Rules() validation.Rules {
+	return validation.For(f, rule.Field(&f.Password, rule.Required, auth.CurrentPassword))
+}
+
+// Edit displays the user's profile form.
+func Edit(r *web.Request) *web.Response {
+	return web.View("profile.edit", map[string]any{
+		"User": r.User[models.User](),
+	})
+}
+
+// Update updates the user's profile information.
+func Update(r *web.Request) *web.Response {
+	form, err := r.Validate[UpdateProfile]()
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	user := r.User[models.User]()
+	values := db.Values{"name": form.Name, "email": form.Email}
+	if form.Email != user.Email {
+		values["email_verified_at"] = nil
+	}
+
+	if err := model.Update(r, user, values); err != nil {
+		return web.Fail(err)
+	}
+
+	r.Session().Flash("status", "profile-updated")
+
+	return web.RedirectRoute("profile.edit")
+}
+
+// Destroy deletes the user's account.
+func Destroy(r *web.Request) *web.Response {
+	if _, err := r.ValidateIn[DeleteUser]("userDeletion"); err != nil {
+		return web.Fail(err)
+	}
+
+	user := r.User[models.User]()
+
+	if err := auth.Logout(r); err != nil {
+		return web.Fail(err)
+	}
+
+	if err := model.Delete(r, user); err != nil {
+		return web.Fail(err)
+	}
+
+	return web.Redirect("/")
+}

@@ -1,0 +1,47 @@
+package routes
+
+import (
+	"go.laravel.com/auth"
+	"go.laravel.com/middleware"
+	"go.laravel.com/routing"
+
+	"app/handlers/passwords"
+	"app/handlers/registrations"
+	"app/handlers/sessions"
+	"app/handlers/verification"
+)
+
+// Auth registers the routes that log users in, sign them up, reset and
+// confirm their passwords, and verify their email addresses.
+func Auth(route *routing.Router) {
+	route.Middleware(auth.RedirectIfAuthenticated{}).Group(func(route *routing.Router) {
+		route.Get("/register", registrations.Create).Name("register")
+		route.Post("/register", registrations.Store)
+
+		route.Get("/login", sessions.Create).Name("login")
+		route.Post("/login", sessions.Store)
+
+		route.Get("/forgot-password", passwords.ShowForgotPassword).Name("password.request")
+		route.Post("/forgot-password", passwords.SendResetLink).Name("password.email")
+
+		route.Get("/reset-password/{token}", passwords.ShowResetPassword).Name("password.reset")
+		route.Post("/reset-password", passwords.ResetPassword).Name("password.store")
+	})
+
+	route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
+		route.Get("/verify-email", verification.Notice).Name("verification.notice")
+
+		route.Get("/verify-email/{id}/{hash}", verification.Verify).Name("verification.verify").
+			Middleware(middleware.ThrottlePerMinute(6).WithBucket("verification-verify"))
+
+		route.Post("/email/verification-notification", verification.Resend).Name("verification.send").
+			Middleware(middleware.ThrottlePerMinute(6).WithBucket("verification-resend"))
+
+		route.Get("/confirm-password", passwords.ShowConfirm).Name("password.confirm")
+		route.Post("/confirm-password", passwords.StoreConfirm)
+
+		route.Put("/password", passwords.Update).Name("password.update")
+
+		route.Post("/logout", sessions.Destroy).Name("logout")
+	})
+}

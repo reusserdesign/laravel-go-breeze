@@ -1,0 +1,82 @@
+package feature_test
+
+import (
+	"net/url"
+	"testing"
+
+	"go.laravel.com/model"
+
+	"app/database/factories"
+	"app/models"
+	"app/tests"
+)
+
+func TestProfilePageIsDisplayed(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+
+	client.ActingAs(&user).Get("/profile").AssertOK()
+}
+
+func TestProfileInformationCanBeUpdated(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+
+	client.ActingAs(&user).Patch("/profile", url.Values{
+		"name":  {"Test User"},
+		"email": {"test@example.com"},
+	}).AssertValid().AssertRedirect("/profile")
+
+	fresh, err := model.Find[models.User](client.Context(), user.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fresh.Name != "Test User" || fresh.Email != "test@example.com" {
+		t.Fatalf("got %q <%s>, want Test User <test@example.com>", fresh.Name, fresh.Email)
+	}
+	if fresh.EmailVerifiedAt != nil {
+		t.Fatal("changing the email kept it verified")
+	}
+}
+
+func TestEmailVerificationStatusIsUnchangedWhenTheEmailAddressIsUnchanged(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+
+	client.ActingAs(&user).Patch("/profile", url.Values{
+		"name":  {"Test User"},
+		"email": {user.Email},
+	}).AssertValid().AssertRedirect("/profile")
+
+	fresh, err := model.Find[models.User](client.Context(), user.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fresh.EmailVerifiedAt == nil {
+		t.Fatal("keeping the same email unverified it")
+	}
+}
+
+func TestUserCanDeleteTheirAccount(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+
+	client.ActingAs(&user).Post("/profile", url.Values{
+		"_method":  {"DELETE"},
+		"password": {"password"},
+	}).AssertValid().AssertRedirect("/").AssertGuest()
+
+	client.AssertModelMissing(&user)
+}
+
+func TestCorrectPasswordMustBeProvidedToDeleteAccount(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+
+	client.ActingAs(&user).From("/profile").Post("/profile", url.Values{
+		"_method":  {"DELETE"},
+		"password": {"wrong-password"},
+	}).AssertInvalidIn("userDeletion", "password").AssertRedirect("/profile")
+
+	client.AssertModelExists(&user)
+}

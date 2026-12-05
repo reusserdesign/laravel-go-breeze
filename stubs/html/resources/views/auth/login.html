@@ -1,0 +1,42 @@
+{{template "layouts.guest" .}}
+
+{{define "content"}}
+    <!-- Session Status -->
+    {{template "components.auth-session-status" (session "status")}}
+
+    <form method="POST" action="{{route "login"}}">
+        {{csrfField}}
+
+        <!-- Email Address -->
+        <div>
+            {{template "components.input-label" (dict "For" "email" "Value" "Email")}}
+            {{template "components.text-input" (dict "id" "email" "class" "block mt-1 w-full" "type" "email" "name" "email" "value" (old "email") "required" true "autofocus" true "autocomplete" "username")}}
+            {{template "components.input-error" (error "email")}}
+        </div>
+
+        <!-- Password -->
+        <div class="mt-4">
+            {{template "components.input-label" (dict "For" "password" "Value" "Password")}}
+            {{template "components.text-input" (dict "id" "password" "class" "block mt-1 w-full" "type" "password" "name" "password" "required" true "autocomplete" "current-password")}}
+            {{template "components.input-error" (error "password")}}
+        </div>
+
+        <!-- Remember Me -->
+        <div class="block mt-4">
+            <label for="remember_me" class="inline-flex items-center">
+                <input id="remember_me" type="checkbox" class="rounded dark:bg-gray-900 border-gray-300 dark:border-gray-700 text-indigo-600 shadow-sm focus:ring-indigo-500 dark:focus:ring-indigo-600 dark:focus:ring-offset-gray-800" name="remember" value="1">
+                <span class="ms-2 text-sm text-gray-600 dark:text-gray-400">Remember me</span>
+            </label>
+        </div>
+
+        <div class="flex items-center justify-end mt-4">
+            {{if .CanResetPassword}}
+                <a class="underline text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 rounded-md focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 dark:focus:ring-offset-gray-800" href="{{route "password.request"}}">
+                    Forgot your password?
+                </a>
+            {{end}}
+
+            {{template "components.primary-button" (dict "Label" "Log in" "Attrs" (dict "class" "ms-3"))}}
+        </div>
+    </form>
+{{end}}
