@@ -1,0 +1,29 @@
+package routes
+
+import (
+	"net/http"
+
+	laravel "go.laravel.com"
+	"go.laravel.com/auth"
+	"go.laravel.com/config"
+	"go.laravel.com/routing"
+	"go.laravel.com/web"
+
+	"app/handlers/users"
+)
+
+func Web(route *routing.Router, cfg *config.Config) {
+	route.Get("/", func(*web.Request) *web.Response {
+		return web.JSON(map[string]string{"Laravel": laravel.Version})
+	})
+
+	// The frontend reads the logged-in user here. It's in the web group,
+	// rather than routes/api.go, so the session cookie authenticates it.
+	route.Middleware(auth.Authenticate{}).Get("/api/user", users.Me)
+
+	Auth(route)
+
+	route.Fallback(func(*web.Request) *web.Response {
+		return web.Abort(http.StatusNotFound)
+	})
+}

@@ -1,0 +1,57 @@
+package feature_test
+
+import (
+	"crypto/sha1"
+	"encoding/hex"
+	"testing"
+	"time"
+
+	"go.laravel.com/model"
+
+	breeze "github.com/reusserdesign/laravel-go-breeze"
+
+	"app/database/factories"
+	"app/models"
+	"app/tests"
+)
+
+func TestEmailCanBeVerified(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User.State(factories.Unverified))
+
+	link := client.TemporarySignedRoute("verification.verify", time.Hour, "id", user.ID, "hash", sha1Hex(user.Email))
+
+	client.ActingAs(&user).Get(link).
+		AssertRedirect(breeze.FrontendURL(client.Context(), "/dashboard?verified=1"))
+
+	fresh, err := model.Find[models.User](client.Context(), user.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fresh.EmailVerifiedAt == nil {
+		t.Fatal("the user's email was not verified")
+	}
+}
+
+func TestEmailIsNotVerifiedWithInvalidHash(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User.State(factories.Unverified))
+
+	link := client.TemporarySignedRoute("verification.verify", time.Hour, "id", user.ID, "hash", sha1Hex("wrong-email"))
+
+	client.ActingAs(&user).Get(link).AssertForbidden()
+
+	fresh, err := model.Find[models.User](client.Context(), user.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fresh.EmailVerifiedAt != nil {
+		t.Fatal("the user's email was verified with an invalid hash")
+	}
+}
+
+func sha1Hex(value string) string {
+	sum := sha1.Sum([]byte(value))
+
+	return hex.EncodeToString(sum[:])
+}

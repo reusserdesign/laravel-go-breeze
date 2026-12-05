@@ -1,0 +1,19 @@
+package feature_test
+
+import (
+	"net/url"
+	"testing"
+
+	"app/tests"
+)
+
+func TestNewUsersCanRegister(t *testing.T) {
+	client := tests.New(t)
+
+	client.Post("/register", url.Values{
+		"name":                  {"Test User"},
+		"email":                 {"test@example.com"},
+		"password":              {"password"},
+		"password_confirmation": {"password"},
+	}).AssertNoContent().AssertAuthenticated()
+}

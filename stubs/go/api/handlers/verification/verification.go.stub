@@ -1,0 +1,35 @@
+// Package verification verifies users' email addresses.
+package verification
+
+import (
+	"go.laravel.com/auth"
+	"go.laravel.com/web"
+
+	breeze "github.com/reusserdesign/laravel-go-breeze"
+
+	"app/models"
+)
+
+// Resend sends a new email verification link.
+func Resend(r *web.Request) *web.Response {
+	user := r.User[models.User]()
+	if user.EmailVerifiedAt != nil {
+		return auth.RedirectIntended(breeze.FrontendURL(r, "/dashboard"))
+	}
+
+	if err := auth.SendVerificationLink(r, user); err != nil {
+		return web.Fail(err)
+	}
+
+	return web.JSON(map[string]string{"status": "verification-link-sent"})
+}
+
+// Verify marks the logged-in user's email address as verified, then sends
+// them to the frontend's dashboard.
+func Verify(r *web.Request) *web.Response {
+	if _, err := auth.VerifyEmail[models.User](r); err != nil {
+		return web.Fail(err)
+	}
+
+	return auth.RedirectIntended(breeze.FrontendURL(r, "/dashboard?verified=1"))
+}

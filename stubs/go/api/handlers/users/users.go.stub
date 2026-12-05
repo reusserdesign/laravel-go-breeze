@@ -1,0 +1,13 @@
+// Package users answers questions about the logged-in user.
+package users
+
+import (
+	"go.laravel.com/web"
+
+	"app/models"
+)
+
+// Me returns the logged-in user.
+func Me(r *web.Request) *web.Response {
+	return web.JSON(r.User[models.User]())
+}

@@ -1,0 +1,44 @@
+package feature_test
+
+import (
+	"net/url"
+	"testing"
+
+	"app/database/factories"
+	"app/tests"
+)
+
+func TestUsersCanAuthenticateUsingTheLoginScreen(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+
+	client.Post("/login", url.Values{
+		"email":    {user.Email},
+		"password": {"password"},
+	}).AssertNoContent().AssertAuthenticatedAs(&user)
+}
+
+func TestUsersCanNotAuthenticateWithInvalidPassword(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+
+	client.WithHeader("Accept", "application/json").Post("/login", url.Values{
+		"email":    {user.Email},
+		"password": {"wrong-password"},
+	}).AssertUnprocessable().AssertInvalid("email").AssertGuest()
+}
+
+func TestUsersCanLogout(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+
+	client.ActingAs(&user).Post("/logout", nil).AssertNoContent().AssertGuest()
+}
+
+func TestTheUserEndpointReturnsTheLoggedInUser(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+
+	client.ActingAs(&user).Get("/api/user").AssertOK().AssertJSONPath("email", user.Email)
+	client.WithHeader("Accept", "application/json").Get("/api/user").AssertUnauthorized()
+}

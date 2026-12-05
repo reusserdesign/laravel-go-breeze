@@ -1,0 +1,34 @@
+package routes
+
+import (
+	"go.laravel.com/auth"
+	"go.laravel.com/middleware"
+	"go.laravel.com/routing"
+
+	"app/handlers/passwords"
+	"app/handlers/registrations"
+	"app/handlers/sessions"
+	"app/handlers/verification"
+)
+
+// Auth registers the endpoints that log users in, sign them up, reset their
+// passwords, and verify their email addresses.
+func Auth(route *routing.Router) {
+	route.Middleware(auth.RedirectIfAuthenticated{}).Group(func(route *routing.Router) {
+		route.Post("/register", registrations.Store).Name("register")
+		route.Post("/login", sessions.Store).Name("login")
+		route.Post("/forgot-password", passwords.SendResetLink).Name("password.email")
+		route.Get("/reset-password/{token}", passwords.ShowResetPassword).Name("password.reset")
+		route.Post("/reset-password", passwords.ResetPassword).Name("password.store")
+	})
+
+	route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
+		route.Get("/verify-email/{id}/{hash}", verification.Verify).Name("verification.verify").
+			Middleware(middleware.ThrottlePerMinute(6).WithBucket("verification-verify"))
+
+		route.Post("/email/verification-notification", verification.Resend).Name("verification.send").
+			Middleware(middleware.ThrottlePerMinute(6).WithBucket("verification-resend"))
+
+		route.Post("/logout", sessions.Destroy).Name("logout")
+	})
+}
