@@ -1,0 +1,33 @@
+package routes
+
+import (
+	"net/http"
+
+	"go.laravel.com/auth"
+	"go.laravel.com/config"
+	"go.laravel.com/routing"
+	"go.laravel.com/web"
+
+	"app/handlers/dashboard"
+	"app/handlers/profile"
+	"app/handlers/welcome"
+)
+
+func Web(route *routing.Router, cfg *config.Config) {
+	route.Get("/", welcome.Show)
+
+	route.Middleware(auth.Authenticate{}, auth.RequireVerifiedEmail{}).
+		Get("/dashboard", dashboard.Show).Name("dashboard")
+
+	route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
+		route.Get("/profile", profile.Edit).Name("profile.edit")
+		route.Patch("/profile", profile.Update).Name("profile.update")
+		route.Delete("/profile", profile.Destroy).Name("profile.destroy")
+	})
+
+	Auth(route)
+
+	route.Fallback(func(*web.Request) *web.Response {
+		return web.Abort(http.StatusNotFound)
+	})
+}

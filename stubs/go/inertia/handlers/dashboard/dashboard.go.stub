@@ -1,0 +1,12 @@
+// Package dashboard shows the logged-in user's home page.
+package dashboard
+
+import (
+	"go.laravel.com/inertia"
+	"go.laravel.com/web"
+)
+
+// Show displays the dashboard.
+func Show(r *web.Request) *web.Response {
+	return inertia.Render("Dashboard")
+}

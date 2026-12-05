@@ -1,0 +1,20 @@
+package welcome
+
+import (
+	"runtime"
+
+	laravel "go.laravel.com"
+	"go.laravel.com/inertia"
+	"go.laravel.com/urls"
+	"go.laravel.com/web"
+)
+
+// Show displays the welcome page.
+func Show(r *web.Request) *web.Response {
+	return inertia.Render("Welcome", inertia.Props{
+		"canLogin":       urls.Has(r, "login"),
+		"canRegister":    urls.Has(r, "register"),
+		"laravelVersion": laravel.Version,
+		"goVersion":      runtime.Version(),
+	})
+}
