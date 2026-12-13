@@ -78,6 +78,7 @@ func TestInstallingReactPublishesTheStackAndPatchesTheApplication(t *testing.T) 
 
 	sessions := read(t, dir, "handlers/sessions/sessions.go")
 	assertContains(t, sessions, `inertia.Render("auth/Login"`, "sessions.go")
+	assertContains(t, sessions, `"login:user:" + user.AuthIdentifier()`, "sessions.go")
 
 	passwords := read(t, dir, "handlers/passwords/passwords.go")
 	assertContains(t, passwords, `"example.com/shop/models"`, "passwords.go")

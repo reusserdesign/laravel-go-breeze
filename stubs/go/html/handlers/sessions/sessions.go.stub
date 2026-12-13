@@ -2,17 +2,21 @@
 package sessions
 
 import (
+	"database/sql"
 	"errors"
 	"fmt"
 	"math"
 	"strings"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/model"
 	"go.laravel.com/rate"
 	"go.laravel.com/urls"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
+
+	"app/models"
 )
 
 // Login is the login form.
@@ -45,7 +49,10 @@ func Store(r *web.Request) *web.Response {
 	}
 
 	limit := rate.PerMinute(5)
-	key := "login:" + strings.ToLower(form.Email) + "|" + r.IP()
+	key, err := throttleKey(r, form.Email)
+	if err != nil {
+		return web.Fail(err)
+	}
 
 	if _, err := rate.Check(r, key, limit); err != nil {
 		if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
@@ -66,6 +73,22 @@ func Store(r *web.Request) *web.Response {
 	_ = rate.Clear(r, key)
 
 	return auth.RedirectIntendedRoute("dashboard")
+}
+
+// throttleKey returns the key that counts failed login attempts from the
+// request's IP address: the user's ID when the email address belongs to an
+// account, so attempts against one account share a limit however its address is
+// spelled, or else the address itself.
+func throttleKey(r *web.Request, email string) (string, error) {
+	user, err := model.Query[models.User]().WhereEq("email", email).First(r)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		return "login:" + strings.ToLower(email) + "|" + r.IP(), nil
+	case err != nil:
+		return "", err
+	}
+
+	return "login:user:" + user.AuthIdentifier() + "|" + r.IP(), nil
 }
 
 // Destroy logs the user out.
