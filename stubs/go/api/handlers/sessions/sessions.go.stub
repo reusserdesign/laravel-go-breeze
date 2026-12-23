@@ -68,19 +68,20 @@ func Store(r *web.Request) *web.Response {
 }
 
 // throttleKey returns the key that counts failed login attempts from the
-// request's IP address: the user's ID when the email address belongs to an
-// account, so attempts against one account share a limit however its address is
-// spelled, or else the address itself.
+// request's IPv4 address or IPv6 /64 network: the user's ID when the email
+// address belongs to an account, so attempts against one account share a limit
+// however its address is spelled, or else the address itself. Counting a whole
+// IPv6 network keeps a client from escaping the limit by switching addresses.
 func throttleKey(r *web.Request, email string) (string, error) {
 	user, err := model.Query[models.User]().WhereEq("email", email).First(r)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
-		return "login:" + strings.ToLower(email) + "|" + r.IP(), nil
+		return "login:" + strings.ToLower(email) + "|" + r.IPNetwork(), nil
 	case err != nil:
 		return "", err
 	}
 
-	return "login:user:" + user.AuthIdentifier() + "|" + r.IP(), nil
+	return "login:user:" + user.AuthIdentifier() + "|" + r.IPNetwork(), nil
 }
 
 // Destroy logs the user out.

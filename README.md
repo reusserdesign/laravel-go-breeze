@@ -53,7 +53,7 @@ The page stacks also publish `handlers/profile` and `handlers/dashboard`, replac
 
 New users are sent a verification email, and the dashboard requires a verified email address, as in a Laravel application whose `User` implements `MustVerifyEmail`. Remove `auth.RequireVerifiedEmail` from the dashboard route in `routes/web.go` to let unverified users in. Verification and password reset emails are queued, so run a queue worker (`npm run dev` starts one).
 
-Failed logins are limited to five a minute for each account and IP address, counted by the matched user's ID so that differently spelled addresses of one account share a limit.
+Failed logins are limited to five a minute for each account and IPv4 address or IPv6 /64 network, counted by the matched user's ID so that differently spelled addresses of one account share a limit.
 
 ## Routes
 

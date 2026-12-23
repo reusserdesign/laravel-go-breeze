@@ -34,6 +34,28 @@ func TestUsersCanNotAuthenticateWithInvalidPassword(t *testing.T) {
 	}).AssertInvalid("email").AssertGuest()
 }
 
+func TestLoginThrottlingCountsAnIPv6NetworkTogether(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+
+	for range 5 {
+		client.WithIP("2001:db8::1").Post("/login", url.Values{
+			"email":    {user.Email},
+			"password": {"wrong-password"},
+		}).AssertInvalid("email")
+	}
+
+	client.WithIP("2001:db8::2").Post("/login", url.Values{
+		"email":    {user.Email},
+		"password": {"password"},
+	}).AssertInvalid("email").AssertGuest()
+
+	client.WithIP("2001:db8:0:1::1").Post("/login", url.Values{
+		"email":    {user.Email},
+		"password": {"password"},
+	}).AssertRedirect("/dashboard").AssertAuthenticatedAs(&user)
+}
+
 func TestUsersCanLogout(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
