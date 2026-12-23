@@ -158,32 +158,64 @@ func appendElement(fset *token.FileSet, src []byte, lit *ast.CompositeLit, text 
 	return edit{at: last, text: ",\n" + text + ",\n"}
 }
 
-// addMailAddress gives the User model the MailAddress method that password
-// reset and verification emails need.
-func addMailAddress(src []byte) ([]byte, error) {
-	fset, file, err := parseGo(src)
-	if err != nil {
-		return nil, err
-	}
-
-	for _, decl := range file.Decls {
-		if fn, ok := decl.(*ast.FuncDecl); ok && fn.Recv != nil && fn.Name.Name == "MailAddress" {
-			return src, nil
-		}
-	}
-
-	edits := []edit{{at: len(src), text: `
+// userMethods are the methods Breeze's handlers need on the User model:
+// MailAddress for password reset and verification emails, and
+// auth.MustVerifyEmail's methods for email verification. New applications
+// implement only auth.Authenticatable.
+var userMethods = []struct{ name, text, imports string }{
+	{"MailAddress", `
 // MailAddress returns the address that password reset and email verification
 // links are sent to.
 func (u User) MailAddress() mail.Address {
 	return mail.Address{Name: u.Name, Email: u.Email}
 }
-`}}
-	if e := importEdit(fset, file, "go.laravel.com/mail", ""); e != nil {
-		edits = append(edits, *e)
+`, "go.laravel.com/mail"},
+	{"HasVerifiedEmail", `
+// HasVerifiedEmail reports whether the user verified their email address.
+func (u User) HasVerifiedEmail() bool {
+	return u.EmailVerifiedAt != nil
+}
+`, ""},
+	{"EmailForVerification", `
+// EmailForVerification returns the email address to verify.
+func (u User) EmailForVerification() string {
+	return u.Email
+}
+`, ""},
+}
+
+// addUserMethods gives the User model the userMethods it lacks.
+func addUserMethods(src []byte) ([]byte, error) {
+	fset, file, err := parseGo(src)
+	if err != nil {
+		return nil, err
 	}
 
-	return applyEdits(src, edits)
+	have := map[string]bool{}
+	for _, decl := range file.Decls {
+		if fn, ok := decl.(*ast.FuncDecl); ok && fn.Recv != nil {
+			have[fn.Name.Name] = true
+		}
+	}
+
+	var text strings.Builder
+	var edits []edit
+	for _, m := range userMethods {
+		if have[m.name] {
+			continue
+		}
+		text.WriteString(m.text)
+		if m.imports != "" {
+			if e := importEdit(fset, file, m.imports, ""); e != nil {
+				edits = append(edits, *e)
+			}
+		}
+	}
+	if text.Len() == 0 {
+		return src, nil
+	}
+
+	return applyEdits(src, append(edits, edit{at: len(src), text: text.String()}))
 }
 
 // addPackage lists Breeze in the application's packages, and, for the Inertia

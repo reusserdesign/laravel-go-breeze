@@ -98,6 +98,8 @@ func TestInstallingReactPublishesTheStackAndPatchesTheApplication(t *testing.T) 
 	user := read(t, dir, "models/user.go")
 	assertContains(t, user, "func (u User) MailAddress() mail.Address", "models/user.go")
 	assertContains(t, user, `"go.laravel.com/mail"`, "models/user.go")
+	assertContains(t, user, "func (u User) HasVerifiedEmail() bool", "models/user.go")
+	assertContains(t, user, "func (u User) EmailForVerification() string", "models/user.go")
 
 	var pkg struct {
 		Dependencies    map[string]string
@@ -266,4 +268,25 @@ func Options() laravel.Options {
 
 	assertContains(t, string(out), "Packages: []laravel.Package{other.New(), breeze.New()},", "bootstrap")
 	assertContains(t, string(out), `breeze "`+ModulePath+`"`, "bootstrap")
+}
+
+func TestUserMethodsTheModelHasAreKept(t *testing.T) {
+	src := []byte(`package models
+
+type User struct{ Email string }
+
+func (u User) EmailForVerification() string {
+	return u.Email
+}
+`)
+
+	out, err := addUserMethods(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	assertCount(t, string(out), "func (u User) EmailForVerification()", 1, "models/user.go")
+	assertCount(t, string(out), "func (u User) HasVerifiedEmail()", 1, "models/user.go")
+	assertCount(t, string(out), "func (u User) MailAddress()", 1, "models/user.go")
+	assertContains(t, string(out), `"go.laravel.com/mail"`, "models/user.go")
 }

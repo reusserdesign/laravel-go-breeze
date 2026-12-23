@@ -204,7 +204,7 @@ func (in *installer) run() error {
 		in.removeReactFiles()
 	}
 
-	if err := in.patch("models/user.go", addMailAddress); err != nil {
+	if err := in.patch("models/user.go", addUserMethods); err != nil {
 		return err
 	}
 	if err := in.patch("bootstrap/app.go", addPackage(stack != StackAPI && stack != StackHTML)); err != nil {
